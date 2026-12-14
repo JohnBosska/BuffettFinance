@@ -10,6 +10,7 @@ import (
 )
 
 type Store interface {
+	Transactions(context.Context) ([]domain.Expense, error)
 	Summary(context.Context, string, string) (domain.Summary, error)
 	Budgets(context.Context) ([]domain.Budget, error)
 	SaveBudget(context.Context, domain.Budget) error
@@ -69,7 +70,9 @@ func (l Ledger) GetReportSummary(ctx context.Context, from, to string) (domain.S
 func (l Ledger) ListBudgets(ctx context.Context) ([]domain.Budget, error) {
 	return cached(ctx, l.Cache, budgetsKey, 15*time.Second, func() ([]domain.Budget, error) { return l.DB.Budgets(ctx) })
 }
-func valid(b domain.Budget) bool { return b.Category != "" && b.Amount > 0 }
+func valid(b domain.Budget) bool {
+	return b.Category != "" && len(b.Category) <= 128 && !strings.ContainsRune(b.Category, 0) && b.Amount > 0
+}
 func (l Ledger) SetBudget(ctx context.Context, b domain.Budget) error {
 	b.Category = strings.TrimSpace(b.Category)
 	if !valid(b) {
@@ -85,7 +88,7 @@ func (l Ledger) SetBudget(ctx context.Context, b domain.Budget) error {
 }
 func (l Ledger) AddExpense(ctx context.Context, e domain.Expense) error {
 	e.Category = strings.TrimSpace(e.Category)
-	if !valid(e.Budget) || !validDate(e.Date) {
+	if len(e.Description) > 2048 || strings.ContainsRune(e.Description, 0) || !valid(e.Budget) || !validDate(e.Date) {
 		return domain.Invalid
 	}
 	return l.DB.Add(ctx, e)

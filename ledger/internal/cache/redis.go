@@ -10,7 +10,10 @@ import (
 	"time"
 )
 
-type Redis struct{ client *redis.Client }
+type Redis struct {
+	client *redis.Client
+	prefix string
+}
 
 func options() (*redis.Options, error) {
 	addr := os.Getenv("REDIS_ADDR")
@@ -38,17 +41,20 @@ func Open(ctx context.Context) (*Redis, error) {
 		return nil, fmt.Errorf("redis ping: %w", err)
 	}
 	slog.Info("Redis connected", "addr", opts.Addr, "db", opts.DB)
-	return &Redis{client}, nil
+	return &Redis{client: client}, nil
 }
 func (r *Redis) Close() error { return r.client.Close() }
 func (r *Redis) Get(ctx context.Context, key string) ([]byte, bool, error) {
-	b, err := r.client.Get(ctx, key).Bytes()
+	b, err := r.client.Get(ctx, r.prefix+key).Bytes()
 	if err == redis.Nil {
 		return nil, false, nil
 	}
 	return b, err == nil, err
 }
 func (r *Redis) Set(ctx context.Context, key string, b []byte, ttl time.Duration) error {
-	return r.client.Set(ctx, key, b, ttl).Err()
+	return r.client.Set(ctx, r.prefix+key, b, ttl).Err()
 }
-func (r *Redis) Delete(ctx context.Context, key string) error { return r.client.Del(ctx, key).Err() }
+func (r *Redis) Delete(ctx context.Context, key string) error {
+	return r.client.Del(ctx, r.prefix+key).Err()
+}
+func (r *Redis) Scope(prefix string) *Redis { return &Redis{client: r.client, prefix: prefix} }

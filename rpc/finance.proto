@@ -1,0 +1,26 @@
+syntax = "proto3";
+package finance;
+option go_package = "cashcraft/rpc";
+message Empty {}
+message Credentials {string login=1; string password=2;}
+message Token {string token=1;}
+message User {int64 id=1;}
+message Budget {int64 id=1; string category=2; int64 amount=3;}
+message Expense {int64 id=1; string category=2; int64 amount=3; string date=4; string description=5;}
+message Period {int64 id=1; string from=2; string to=3;}
+message File {int64 id=1; bytes data=2;}
+message Result {bytes data=1;}
+service Auth {
+ rpc Register(Credentials) returns(Token);
+ rpc Login(Credentials) returns(Token);
+}
+service Ledger {
+ rpc Ping(Empty) returns(Empty);
+ rpc SetBudget(Budget) returns(Empty);
+ rpc ListBudgets(User) returns(Result);
+ rpc AddExpense(Expense) returns(Empty);
+ rpc Transactions(User) returns(Result);
+ rpc Summary(Period) returns(Result);
+ rpc Import(File) returns(Result);
+ rpc Export(User) returns(Result);
+}

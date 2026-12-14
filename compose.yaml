@@ -1,22 +1,72 @@
 name: cashcraft
+x-app: &app
+  build: .
+  restart: on-failure:3
+x-db: &db
+  DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/cashcraft?sslmode=disable
 services:
-  redis:
-    image: redis:7-alpine
-    ports: ["127.0.0.1:6379:6379"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 2s
-      retries: 15
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_PASSWORD: cashcraft
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: cashcraft
-    ports: ["127.0.0.1:55432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "cashcraft"]
       interval: 2s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["redis-server","--requirepass","${REDIS_PASSWORD:-}"]
+    healthcheck:
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then export REDISCLI_AUTH=$$REDIS_PASSWORD; fi; redis-cli ping | grep -q PONG"]
+      interval: 2s
+      retries: 15
+  ledger:
+    <<: *app
+    command: /app/ledger
+    environment:
+      <<: *db
+      LEDGER_LISTEN: ":50051"
+      REDIS_ADDR: ${REDIS_ADDR:-redis:6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 50051"]
+      interval: 2s
+      retries: 15
+  auth:
+    <<: *app
+    command: /app/auth
+    environment:
+      <<: *db
+      AUTH_LISTEN: ":50052"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    depends_on:
+      ledger: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 50052"]
+      interval: 2s
+      retries: 15
+  gateway:
+    <<: *app
+    command: /app/gateway
+    ports: ["127.0.0.1:${HTTP_PORT:-8080}:8080"]
+    environment:
+      HTTP_LISTEN: ":8080"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      LEDGER_ADDR: ledger:50051
+      AUTH_ADDR: auth:50052
+    depends_on:
+      auth: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/ping"]
+      interval: 3s
       retries: 15
 volumes:
   pgdata:

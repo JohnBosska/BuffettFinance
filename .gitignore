@@ -2,3 +2,4 @@
 .DS_Store
 /ledger/ledger
 *.out
+transactions.csv
