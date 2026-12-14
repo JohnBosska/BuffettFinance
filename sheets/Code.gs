@@ -36,7 +36,18 @@ function request_(url, token, body) {
     options.contentType = 'application/json';
     options.payload = JSON.stringify(body);
   }
-  const r = UrlFetchApp.fetch(url, options);
+  // A failed POST may already have committed. Retry only reads.
+  let r;
+  for (let attempt = 0; ; attempt++) {
+    const retry = !body && attempt < 3;
+    try {
+      r = UrlFetchApp.fetch(url, options);
+      if (!retry || ![429, 502, 503, 504].includes(r.getResponseCode())) break;
+    } catch (err) {
+      if (!retry) throw err;
+    }
+    Utilities.sleep(1000 * Math.pow(2, attempt));
+  }
   const data = JSON.parse(r.getContentText());
   if (r.getResponseCode() >= 300) throw Error(data.error || 'Ошибка API');
   return data;
