@@ -3,6 +3,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('BuffettFinance')
     .addItem('Подключить демо', 'connectDemo')
     .addItem('Войти по JWT', 'connectToken')
+    .addItem('Сменить адрес Gateway', 'changeGateway')
     .addSeparator().addItem('Отправить строку', 'sendRow')
     .addItem('Обновить отчёт', 'report')
     .addToUi();
@@ -18,9 +19,24 @@ function prompt_(label) {
 function connectDemo() { connect_(true); }
 function connectToken() { connect_(false); }
 
-function connect_(demo) {
-  const url = prompt_('HTTPS-адрес Gateway без /api').replace(/\/$/, '');
+function gateway_() {
+  const url = prompt_('Проверенный HTTPS-адрес вашего Gateway без /api').replace(/\/$/, '');
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url)) throw Error('Проверьте адрес');
+  return url;
+}
+
+function changeGateway() {
+  const props = PropertiesService.getUserProperties();
+  const token = props.getProperty('token');
+  if (!token) throw Error('Сначала войдите в систему');
+  const url = gateway_();
+  request_(url + '/api/budgets', token);
+  props.setProperty('url', url);
+  SpreadsheetApp.getActive().toast('Адрес обновлён');
+}
+
+function connect_(demo) {
+  const url = gateway_();
   const token = demo ? request_(url + '/auth/register', '', {
     login: 'sheet_' + Utilities.getUuid(), password: Utilities.getUuid()
   }).token : prompt_('JWT без Bearer');
@@ -48,7 +64,10 @@ function request_(url, token, body) {
     }
     Utilities.sleep(1000 * Math.pow(2, attempt));
   }
-  const data = JSON.parse(r.getContentText());
+  let data;
+  try { data = JSON.parse(r.getContentText()); }
+  catch (err) { throw Error('Gateway не вернул JSON. Проверьте адрес туннеля. HTTP ' + r.getResponseCode()); }
+  if (r.getResponseCode() === 401) throw Error('Проверьте JWT или выполните вход заново');
   if (r.getResponseCode() >= 300) throw Error(data.error || 'Ошибка API');
   return data;
 }
