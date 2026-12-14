@@ -1,0 +1,17 @@
+2026/12/14 21:15:45 INFO Redis connected addr=localhost:6379 db=0
+2026/12/14 21:15:45 INFO Ledger listening addr=127.0.0.1:8080
+2026/12/14 21:15:47 INFO cache miss key=budgets:all
+2026/12/14 21:15:47 INFO cache set key=budgets:all ttl=15s
+2026/12/14 21:15:56 INFO cache miss key=report:summary:2026-12-01:2026-12-31
+2026/12/14 21:15:56 INFO cache set key=report:summary:2026-12-01:2026-12-31 ttl=30s
+2026/12/14 21:15:56 INFO cache hit key=report:summary:2026-12-01:2026-12-31
+2026/12/14 21:15:57 INFO cache miss key=report:summary:2026-12-01:2026-12-01
+2026/12/14 21:15:57 INFO cache set key=report:summary:2026-12-01:2026-12-01 ttl=30s
+2026/12/14 21:15:57 INFO cache miss key=budgets:all
+2026/12/14 21:15:57 INFO cache set key=budgets:all ttl=15s
+2026/12/14 21:15:57 INFO cache hit key=budgets:all
+2026/12/14 21:15:57 INFO cache miss key=budgets:all
+2026/12/14 21:15:57 INFO cache set key=budgets:all ttl=15s
+2026/12/14 21:15:57 INFO cache hit key=budgets:all
+2026/12/14 21:16:28 INFO cache miss key=report:summary:2026-12-01:2026-12-31
+2026/12/14 21:16:28 INFO cache set key=report:summary:2026-12-01:2026-12-31 ttl=30s
